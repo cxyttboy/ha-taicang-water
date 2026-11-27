@@ -44,6 +44,7 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
+        detail = ""
 
         if user_input is not None:
             user_no = str(user_input.get(CONF_USER_NO, "")).strip()
@@ -66,7 +67,12 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
                         else:
                             errors[CONF_USER_NO] = "invalid_user_no"
                     except TaicangWaterError as exc:
-                        _LOGGER.warning("验证户号失败: %s", exc)
+                        detail = str(exc)
+                        _LOGGER.warning("验证户号失败: %s", detail)
+                        errors[CONF_USER_NO] = "cannot_connect"
+                    except Exception as exc:  # noqa: BLE001 - 把任何未预期异常也显示出来便于诊断
+                        detail = f"{type(exc).__name__}: {exc}"
+                        _LOGGER.exception("验证户号时出现未预期异常")
                         errors[CONF_USER_NO] = "cannot_connect"
 
                 if validated and not errors:
@@ -82,10 +88,17 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
 
             # 校验未通过：显示表单，网络错误时给出"跳过验证"选项
+            # 把真实错误原因放进 description 占位符，用户无需翻日志即可看到根因
+            placeholders = {"detail": f"\n\n**诊断信息**：`{detail}`" if detail else ""}
             return self.async_show_form(
                 step_id="user",
                 data_schema=self._schema(user_input, show_skip=("cannot_connect" in errors)),
                 errors=errors,
+                description_placeholders=placeholders,
             )
 
-        return self.async_show_form(step_id="user", data_schema=self._schema({}))
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self._schema({}),
+            description_placeholders={"detail": ""},
+        )

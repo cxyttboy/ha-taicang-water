@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Taicang Water",
-        "description": "Enter your water bill account number (found in WeChat official account '太仓市水务集团' → Online Hall → User Management). No WeChat login required.",
+        "description": "Enter your water bill account number (found in WeChat official account '太仓市水务集团' → Online Hall → User Management). No WeChat login required.{detail}",
         "data": {
           "user_no": "Account number (digits only)",
           "name": "Name",
