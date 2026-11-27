@@ -1,0 +1,53 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Taicang Water",
+        "description": "Enter your water bill account number (found in WeChat official account '太仓市水务集团' → Online Hall → User Management). No WeChat login required.",
+        "data": {
+          "user_no": "Account number (digits only)",
+          "name": "Name",
+          "scan_interval": "Scan interval (hours, 1-168)",
+          "skip_validation": "Skip connection validation (use if network restricted; sensors will retry)"
+        }
+      }
+    },
+    "error": {
+      "invalid_user_no": "Invalid account number or account not found",
+      "cannot_connect": "Cannot connect to the water utility server; check 'Skip connection validation' to retry later"
+    },
+    "abort": {
+      "already_configured": "This account is already configured"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "account_balance": { "name": "Account Balance" },
+      "payable_amount": { "name": "Payable Amount" },
+      "total_arrears": { "name": "Total Arrears" },
+      "total_late_fee": { "name": "Late Fee" },
+      "arrears_count": { "name": "Arrears Count" },
+      "user_name": { "name": "Account Name" },
+      "user_address": { "name": "Address" },
+      "can_pay": { "name": "Can Pay" },
+      "latest_bill_amount": { "name": "Latest Bill Amount" },
+      "latest_bill_usage": { "name": "Latest Bill Usage" },
+      "latest_bill_month": { "name": "Latest Bill Month" },
+      "latest_bill_paid": { "name": "Latest Bill Paid" },
+      "latest_payment_amount": { "name": "Latest Payment Amount" },
+      "latest_payment_time": { "name": "Latest Payment Time" },
+      "latest_payment_method": { "name": "Latest Payment Method" },
+      "year_payment_count": { "name": "Yearly Payment Count" },
+      "year_payment_total": { "name": "Yearly Payment Total" },
+      "current_usage": { "name": "Current Usage" },
+      "current_charge": { "name": "Current Charge" },
+      "meter_reading": { "name": "Meter Reading" },
+      "year_usage_total": { "name": "Yearly Usage Total" },
+      "today_usage": { "name": "Today Usage" },
+      "yesterday_usage": { "name": "Yesterday Usage" },
+      "water_energy_dashboard": { "name": "Energy Dashboard Water" },
+      "last_update": { "name": "Last Update" },
+      "data_source": { "name": "Data Status" }
+    }
+  }
+}

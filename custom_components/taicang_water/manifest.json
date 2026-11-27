@@ -1,0 +1,13 @@
+{
+  "domain": "taicang_water",
+  "name": "太仓水务 Taicang Water",
+  "codeowners": ["@cxyttboy"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/cxyttboy/ha-taicang-water",
+  "integration_type": "device",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/cxyttboy/ha-taicang-water/issues",
+  "requirements": ["cryptography>=41.0.0"],
+  "version": "1.0.0"
+}

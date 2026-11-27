@@ -1,0 +1,53 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "太仓水务",
+        "description": "输入你的水费户号（在微信「太仓市水务集团」公众号 → 网上营业厅 → 用户管理中可查看）。集成会直接查询水务服务器，无需微信登录。",
+        "data": {
+          "user_no": "水费户号（纯数字）",
+          "name": "名称",
+          "scan_interval": "刷新间隔（小时，1-168）",
+          "skip_validation": "跳过连接验证（网络受限时勾选，稍后由传感器重试）"
+        }
+      }
+    },
+    "error": {
+      "invalid_user_no": "户号格式不正确或查无此户，请核对后重试",
+      "cannot_connect": "无法连接到水务服务器（可能网络受限或接口临时不可用），可勾选「跳过连接验证」稍后重试"
+    },
+    "abort": {
+      "already_configured": "该户号已配置"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "account_balance": { "name": "账户余额" },
+      "payable_amount": { "name": "应付金额" },
+      "total_arrears": { "name": "总欠费" },
+      "total_late_fee": { "name": "滞纳金" },
+      "arrears_count": { "name": "欠费笔数" },
+      "user_name": { "name": "户名" },
+      "user_address": { "name": "用水地址" },
+      "can_pay": { "name": "是否可缴费" },
+      "latest_bill_amount": { "name": "最近账单金额" },
+      "latest_bill_usage": { "name": "最近账单用水量" },
+      "latest_bill_month": { "name": "最近账单月份" },
+      "latest_bill_paid": { "name": "最近账单已缴" },
+      "latest_payment_amount": { "name": "最近缴费金额" },
+      "latest_payment_time": { "name": "最近缴费时间" },
+      "latest_payment_method": { "name": "最近缴费方式" },
+      "year_payment_count": { "name": "年度缴费次数" },
+      "year_payment_total": { "name": "年度缴费总额" },
+      "current_usage": { "name": "本期用水量" },
+      "current_charge": { "name": "本期水费" },
+      "meter_reading": { "name": "水表读数" },
+      "year_usage_total": { "name": "年度累计用水量" },
+      "today_usage": { "name": "今日用水量" },
+      "yesterday_usage": { "name": "昨日用水量" },
+      "water_energy_dashboard": { "name": "能源面板用水量" },
+      "last_update": { "name": "数据更新时间" },
+      "data_source": { "name": "数据状态" }
+    }
+  }
+}

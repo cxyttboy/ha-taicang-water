@@ -1,0 +1,140 @@
+"""太仓水务 Home Assistant 集成常量定义"""
+
+from homeassistant.const import Platform, UnitOfVolume, UnitOfTime
+
+# ============ 基础 ============
+DOMAIN = "taicang_water"
+PLATFORM_NAME = "太仓水务"
+PLATFORMS = [Platform.SENSOR]
+
+# ============ API ============
+BASE_URL = "https://www.tcwt.net"
+API_ENDPOINT = "/wechat_interface/wechat/interface"
+AGENCY_CODE = "kfr"  # 太仓水务机构代码
+
+# RSA 密钥对：源自营业厅前端 JS 硬编码（网站公开材料，非用户隐私）
+# 公钥加密请求 AES 密钥；私钥解密响应的 AES 密钥
+RSA_PUBLIC_KEY_B64 = (
+    "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlzDkhg91zfiJOiaOcL5ALovfBMEUMxKAds1qYkfBEZ2IGowIr6zYXRqg8SsA9zgHs4yHl7N1N2NVRj3wQgm8O8NLi3t9868W/N46TWPSSe0EScio+ZBERz2pdp18WoF2n2z4pmKHFZUGAlnUiv1BDXi58xCQF5Ncwp3CTmP6M2MtzBSHE3H43PPOM4oLtxn/71bve2/IPlixxc8vRVDmUBqhkVgz5PZ0d4uqnM2DEDEiBc/PLJP5C7Sia2EYLp70rgw3SxEKtd2Oh2lrIeJXK4B8m5oX9v/HX53pFUQ0YOHVm+u8Rpwiul9ts1QOC1cTIYT48g8DmQxjUGwGQVaTVQIDAQAB"
+)
+RSA_PRIVATE_KEY_B64 = (
+    "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCXMOSGD3XN+Ik6Jo5wvkAui98EwRQzEoB2zWpiR8ERnYgajAivrNhdGqDxKwD3OAezjIeXs3U3Y1VGPfBCCbw7w0uLe33zrxb83jpNY9JJ7QRJyKj5kERHPal2nXxagXafbPimYocVlQYCWdSK/UENeLnzEJAXk1zCncJOY/ozYy3MFIcTcfjc884zigu3Gf/vVu97b8g+WLHFzy9FUOZQGqGRWDPk9nR3i6qczYMQMSIFz88sk/kLtKJrYRgunvSuDDdLEQq13Y6HaWsh4lcrgHybmhf2/8dfnekVRDRg4dWb67xGnCK6X22zVA4LVxMhhPjyDwOZDGNQbAZBVpNVAgMBAAECggEAWpnhB/kxxjk+ussqJqPLwFjvT2EI4sYel5LnQnfvWcgGLKpn9iZlDf4MHhmAHaXE77Kx+pV/E68CBfLODDTbSRDyL2bUhngRFX1ygLfl54kSPcjygYMTd4GbEMq1H2Nfm4/ovYRjoOpJzJTaSmQTXKhQ/jiZsJcNSk7Rhrpgz/Obqb0wLhHC0AtZJGMoum49L6NOaxwiQvqOhdR4K4RicgaonuexvNNszABjBYQhYTiGGz8JWIcIozMHBUIYvO5di3rjneIQtN8apUD2f7ezD9Qi31+UdlOtGdq3H7j3xPbb0ppezDrQW+I+iothtso0Qj+PaauaxKnIpZCHlpvNbQKBgQDkfO7fVwuMLDj+aQ1B5qAgwTJo3+2mts4BT7Nw8/V5/HnCUS+h4oXTRBGA9x2nLf/4H6FGxvzWyz9f6PNG/2wXHpKFpyKAxNlJvNUHgmT9sDXt2oiIjy19YsvNWiLzulIRs2RA5NdGXkPbnNh7x4z0/p1zJ3/C3lEV8KnsO1UUwwKBgQCpZU3p8UCUPucx20pE+HXpO4dGF2a+lAudaxrxEG+fx+QmyzBeZ+l3EBmpvgulbrYea+7yn+2gV/dBm6rw3S0S70memfQ+w6s8bQDEU56uD9blUpwwivYtS9vBfINJhCV++PKwTS3+T1qHojGSa42AivQUVEZ298eyx5ipqDjWBwKBgHl9kIoCv6odzYRBGYKD/XrNH1+ySawOoYUC+vfBUDI3tApFnt0mFGBcXi5Dt2mwRN2K+/clUUVott7pf4mtwKyeXexhDTCI+ryBgohGpipaKqK5Q0XRU6/K+3DKT7FmzcKJr3Ht/CV3c/9u65ENbv7J77BOPVnBWj4fRErO1ZN/AoGACjhUdRLbJJaO+FEUsAiVhJbU2IO87S6dbMfzfivRsEAtIbIMnwWB7m8IPVd7+GUvk7JLXlQL0Cq+fjTYIWQWvhe1x13egJLpl+GztCSfZD0MaBWN2tfndmAnSAstGJhicsCuU7i0V62N9rTwbLcUeHbptvhGsBLO95hXO5UsqK0CgYEAywIj5zpjfQ+Yu+NGsxizesEVZSy6ohUGfC1Y1IvjxUvRW2lwLhp7qwPk89QQRNP1dsA6S07EDDLULnGvBQPKLnqvoDOP+635Xh6ZAiRAm2uHMMx2tVRT1t6XLVYZEON1EV/IGlnrmeISSTRcq5rUIWfwHRGwVFW/qQcew9BHieE="
+)
+
+# ============ 配置键 ============
+CONF_USER_NO = "user_no"          # 水费户号
+CONF_SCAN_INTERVAL = "scan_interval"  # 刷新间隔（小时）
+CONF_NAME = "name"
+
+DEFAULT_NAME = "太仓水务"
+DEFAULT_SCAN_INTERVAL_HOURS = 24  # 日用水数据两天更新一次，24h 刷新足够
+
+# ============ 业务方法名 ============
+METHOD_ACCOUNT = "CXQF"          # 用户基础信息/余额
+METHOD_BILLS = "CXZDJL"          # 账单记录
+METHOD_PAYMENTS = "CXJFJL2FY"    # 缴费记录
+METHOD_MONTHLY_USAGE = "CXSFSL"  # 水费水量（按月）
+METHOD_DAILY_USAGE = "CXYCSFSL"  # 日用水（远传表）
+METHOD_NOTICE = "HQGGXX"         # 公告
+
+METHOD_MEMO = {
+    METHOD_ACCOUNT: "获取用户基础信息",
+    METHOD_BILLS: "获取账单记录",
+    METHOD_PAYMENTS: "获取缴费记录",
+    METHOD_MONTHLY_USAGE: "获取水费水量",
+    METHOD_DAILY_USAGE: "获取水费水量",
+    METHOD_NOTICE: "获取温馨提示及公告信息",
+}
+
+# ============ 传感器定义 ============
+# unit: None=无单位; "CNY"=元; "m³"=立方米
+# device_class: monetary / water / timestamp / None
+# state_class: total / total_increasing / None
+SENSOR_TYPES = {
+    # --- 账户与余额 (CXQF) ---
+    "account_balance": {
+        "name": "账户余额", "unit": "CNY", "icon": "mdi:wallet",
+        "device_class": "monetary", "state_class": None,
+    },
+    "payable_amount": {
+        "name": "应付金额", "unit": "CNY", "icon": "mdi:cash-clock",
+        "device_class": "monetary", "state_class": None,
+    },
+    "total_arrears": {
+        "name": "总欠费", "unit": "CNY", "icon": "mdi:cash-alert",
+        "device_class": "monetary", "state_class": None,
+    },
+    "total_late_fee": {
+        "name": "滞纳金", "unit": "CNY", "icon": "mdi:alert-circle-outline",
+        "device_class": "monetary", "state_class": None,
+    },
+    "arrears_count": {
+        "name": "欠费笔数", "unit": None, "icon": "mdi:numeric",
+        "device_class": None, "state_class": None,
+    },
+    "user_name": {"name": "户名", "unit": None, "icon": "mdi:account", "device_class": None, "state_class": None},
+    "user_address": {"name": "用水地址", "unit": None, "icon": "mdi:home-map-marker", "device_class": None, "state_class": None},
+    "can_pay": {"name": "是否可缴费", "unit": None, "icon": "mdi:check-circle-outline", "device_class": None, "state_class": None},
+
+    # --- 账单 (CXZDJL) ---
+    "latest_bill_amount": {
+        "name": "最近账单金额", "unit": "CNY", "icon": "mdi:receipt",
+        "device_class": "monetary", "state_class": None,
+    },
+    "latest_bill_usage": {
+        "name": "最近账单用水量", "unit": "m³", "icon": "mdi:water",
+        "device_class": "water", "state_class": None,
+    },
+    "latest_bill_month": {"name": "最近账单月份", "unit": None, "icon": "mdi:calendar-month", "device_class": None, "state_class": None},
+    "latest_bill_paid": {"name": "最近账单已缴", "unit": None, "icon": "mdi:check-decagram", "device_class": None, "state_class": None},
+
+    # --- 缴费记录 (CXJFJL2FY) ---
+    "latest_payment_amount": {
+        "name": "最近缴费金额", "unit": "CNY", "icon": "mdi:cash-multiple",
+        "device_class": "monetary", "state_class": None,
+    },
+    "latest_payment_time": {"name": "最近缴费时间", "unit": None, "icon": "mdi:clock-outline", "device_class": "timestamp", "state_class": None},
+    "latest_payment_method": {"name": "最近缴费方式", "unit": None, "icon": "mdi:credit-card", "device_class": None, "state_class": None},
+    "year_payment_count": {"name": "年度缴费次数", "unit": None, "icon": "mdi:counter", "device_class": None, "state_class": None},
+    "year_payment_total": {
+        "name": "年度缴费总额", "unit": "CNY", "icon": "mdi:cash-multiple",
+        "device_class": "monetary", "state_class": None,
+    },
+
+    # --- 用水量 (CXSFSL / CXYCSFSL) ---
+    "current_usage": {
+        "name": "本期用水量", "unit": "m³", "icon": "mdi:water",
+        "device_class": "water", "state_class": None,
+    },
+    "current_charge": {
+        "name": "本期水费", "unit": "CNY", "icon": "mdi:currency-cny",
+        "device_class": "monetary", "state_class": None,
+    },
+    "meter_reading": {
+        "name": "水表读数", "unit": "m³", "icon": "mdi:gauge",
+        "device_class": "water", "state_class": "total_increasing",
+    },
+    "year_usage_total": {
+        "name": "年度累计用水量", "unit": "m³", "icon": "mdi:sigma",
+        "device_class": "water", "state_class": "total_increasing",
+    },
+    "today_usage": {
+        "name": "今日用水量", "unit": "m³", "icon": "mdi:water-drop",
+        "device_class": "water", "state_class": None,
+    },
+    "yesterday_usage": {
+        "name": "昨日用水量", "unit": "m³", "icon": "mdi:water-drop",
+        "device_class": "water", "state_class": None,
+    },
+
+    # --- 费用统计（能源面板）---
+    "water_energy_dashboard": {
+        "name": "能源面板用水量", "unit": "m³", "icon": "mdi:water",
+        "device_class": "water", "state_class": "total_increasing",
+        "entity_registry_enabled_default": True,
+    },
+
+    # --- 状态 ---
+    "last_update": {"name": "数据更新时间", "unit": None, "icon": "mdi:clock-digital", "device_class": "timestamp", "state_class": None},
+    "data_source": {"name": "数据状态", "unit": None, "icon": "mdi:information-outline", "device_class": None, "state_class": None},
+}
