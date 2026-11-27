@@ -26,6 +26,7 @@ from .const import (
     AGENCY_CODE,
     API_ENDPOINT,
     BASE_URL,
+    DEFAULT_GATEWAY_URL,
     METHOD_ACCOUNT,
     METHOD_BILLS,
     METHOD_DAILY_USAGE,
@@ -139,11 +140,13 @@ class TaicangWaterApi:
         user_no: str,
         session: Optional[aiohttp.ClientSession] = None,
         verify_ssl: bool = True,
+        gateway_url: str = DEFAULT_GATEWAY_URL,
     ):
         self.user_no = str(user_no).strip()
         self._session = session
         self._own_session = session is None
         self._verify_ssl = verify_ssl
+        self._gateway_url = (gateway_url or DEFAULT_GATEWAY_URL).rstrip("/")
         self._crypto = TaicongWaterCrypto()
         self._last_keys: dict[str, str] = {}
 
@@ -179,7 +182,12 @@ class TaicangWaterApi:
         self._last_keys[method] = aes_key
 
         session = await self._ensure_session()
-        url = BASE_URL + API_ENDPOINT
+        # 直连官方时用 BASE_URL+API_ENDPOINT；使用中继代理时代理挂在网关根路径上，
+        # 因此只替换 host 部分，保留 /wechat_interface/wechat/interface 路径。
+        if self._gateway_url.rstrip("/") == BASE_URL.rstrip("/"):
+            url = BASE_URL + API_ENDPOINT
+        else:
+            url = self._gateway_url + API_ENDPOINT
         headers = {
             "Content-Type": "application/x-www-form-urlencoded",
             "b": "1",
@@ -188,6 +196,7 @@ class TaicangWaterApi:
                 "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.0.0 "
                 "Mobile Safari/537.36 MicroMessenger/8.0.47"
             ),
+            # Origin/Referer 必须是水务官网，WAF 会校验；即使走代理也保持官方值
             "Origin": BASE_URL,
             "Referer": BASE_URL + "/wechat_public_page/",
             "Accept": "*/*",

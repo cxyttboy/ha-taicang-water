@@ -8,7 +8,20 @@
           "user_no": "Account number (digits only)",
           "name": "Name",
           "scan_interval": "Scan interval (hours, 1-168)",
+          "gateway_url": "Gateway URL (default: official direct; if HA is blocked by WAF, use a relay proxy such as http://192.168.1.10:8787)",
           "skip_validation": "Skip connection validation (use if network restricted; sensors will retry)"
+        }
+      }
+    },
+    "options": {
+      "step": {
+        "init": {
+          "title": "Taicang Water Settings",
+          "description": "Change scan interval or gateway URL. If HA cannot reach the utility API (403), enter a relay proxy URL here.",
+          "data": {
+            "scan_interval": "Scan interval (hours, 1-168)",
+            "gateway_url": "Gateway URL (default: official direct; relay proxy such as http://192.168.1.10:8787)"
+          }
         }
       }
     },

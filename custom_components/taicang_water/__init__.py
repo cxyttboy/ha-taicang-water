@@ -10,8 +10,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import TaicangWaterApi
 from .const import (
+    CONF_GATEWAY_URL,
     CONF_SCAN_INTERVAL,
     CONF_USER_NO,
+    DEFAULT_GATEWAY_URL,
     DEFAULT_SCAN_INTERVAL_HOURS,
     DOMAIN,
     PLATFORMS,
@@ -47,9 +49,21 @@ class TaicangWaterCoordinator(DataUpdateCoordinator[dict]):
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """设置集成"""
     user_no = entry.data[CONF_USER_NO]
-    interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_HOURS)
+    # options 优先（用户可在"配置"里改刷新间隔/网关地址，无需删掉重建）
+    interval = entry.options.get(
+        CONF_SCAN_INTERVAL,
+        entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_HOURS),
+    )
+    gateway_url = entry.options.get(
+        CONF_GATEWAY_URL,
+        entry.data.get(CONF_GATEWAY_URL, DEFAULT_GATEWAY_URL),
+    )
 
-    api = TaicangWaterApi(user_no, session=async_get_clientsession(hass))
+    api = TaicangWaterApi(
+        user_no,
+        session=async_get_clientsession(hass),
+        gateway_url=gateway_url,
+    )
     coordinator = TaicangWaterCoordinator(hass, api, interval, user_no)
 
     # 首次刷新：即使失败也允许集成加载（传感器会显示 unavailable 并在下周期重试），
@@ -64,8 +78,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     _LOGGER.info("太仓水务集成已加载: %s", entry.title)
     return True
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """配置选项变更后重载集成"""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

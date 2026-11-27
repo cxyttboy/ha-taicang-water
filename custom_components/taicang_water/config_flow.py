@@ -5,14 +5,17 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_NAME
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TaicangWaterApi, TaicangWaterError
 from .const import (
+    CONF_GATEWAY_URL,
     CONF_SCAN_INTERVAL,
     CONF_USER_NO,
+    DEFAULT_GATEWAY_URL,
     DEFAULT_NAME,
     DEFAULT_SCAN_INTERVAL_HOURS,
     DOMAIN,
@@ -37,6 +40,10 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_SCAN_INTERVAL,
                 default=user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_HOURS),
             ): vol.All(vol.Coerce(int), vol.Range(min=1, max=168)),
+            vol.Optional(
+                CONF_GATEWAY_URL,
+                default=user_input.get(CONF_GATEWAY_URL, DEFAULT_GATEWAY_URL),
+            ): str,
         }
         if show_skip:
             schema[vol.Optional(CONF_SKIP_VALIDATION, default=False)] = bool
@@ -49,6 +56,9 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             user_no = str(user_input.get(CONF_USER_NO, "")).strip()
             name = (user_input.get(CONF_NAME) or DEFAULT_NAME).strip()
+            gateway_url = str(user_input.get(CONF_GATEWAY_URL) or DEFAULT_GATEWAY_URL).strip()
+            if not gateway_url.startswith(("http://", "https://")):
+                gateway_url = "http://" + gateway_url
             show_skip = bool(user_input.get(CONF_SKIP_VALIDATION))
 
             if not user_no.isdigit() or not (6 <= len(user_no) <= 20):
@@ -59,7 +69,11 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
 
                 validated = show_skip
                 if not show_skip:
-                    api = TaicangWaterApi(user_no, session=async_get_clientsession(self.hass))
+                    api = TaicangWaterApi(
+                        user_no,
+                        session=async_get_clientsession(self.hass),
+                        gateway_url=gateway_url,
+                    )
                     try:
                         data = await api.async_get_account()
                         if data.get("userInfo"):
@@ -84,6 +98,7 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
                             CONF_SCAN_INTERVAL: user_input.get(
                                 CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_HOURS
                             ),
+                            CONF_GATEWAY_URL: gateway_url,
                         },
                     )
 
@@ -102,3 +117,36 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self._schema({}),
             description_placeholders={"detail": ""},
         )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return TaicangWaterOptionsFlow()
+
+
+class TaicangWaterOptionsFlow(OptionsFlow):
+    """允许安装后修改刷新间隔与网关地址（无需删除重建）"""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        entry = self.config_entry
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_SCAN_INTERVAL,
+                    default=entry.options.get(
+                        CONF_SCAN_INTERVAL,
+                        entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_HOURS),
+                    ),
+                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=168)),
+                vol.Optional(
+                    CONF_GATEWAY_URL,
+                    default=entry.options.get(
+                        CONF_GATEWAY_URL,
+                        entry.data.get(CONF_GATEWAY_URL, DEFAULT_GATEWAY_URL),
+                    ),
+                ): str,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

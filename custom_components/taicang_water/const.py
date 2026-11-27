@@ -12,6 +12,11 @@ BASE_URL = "https://www.tcwt.net"
 API_ENDPOINT = "/wechat_interface/wechat/interface"
 AGENCY_CODE = "kfr"  # 太仓水务机构代码
 
+# 自定义网关：当 HA 主机的 TLS 指纹被雷池 WAF 拦截时，可指向一个能过 WAF 的中转代理
+# （例如跑在 Windows 上的 Node 转发服务）。默认直连官方网关。
+CONF_GATEWAY_URL = "gateway_url"
+DEFAULT_GATEWAY_URL = BASE_URL
+
 # RSA 密钥对：源自营业厅前端 JS 硬编码（网站公开材料，非用户隐私）
 # 公钥加密请求 AES 密钥；私钥解密响应的 AES 密钥
 RSA_PUBLIC_KEY_B64 = (
