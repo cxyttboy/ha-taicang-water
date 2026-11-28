@@ -47,19 +47,23 @@
 
 这与户号、UA 无关，是 Python 的 TLS 指纹特征导致，**改代码或换 UA 都无法绕过**。解决办法是让请求从 Node.js 环境出去：
 
-1. 在一台能正常打开太仓水务营业厅的电脑（如 Windows）上运行本仓库 [`relay/`](relay/) 目录下的转发服务（详见 [relay/README.md](relay/README.md)）。仅需 Node.js 18+，无需安装依赖：
+1. **推荐部署在常开的 NAS / 服务器（如 fnOS）上**，用 Docker 一键运行（无需手动装 Node）；也可用 Windows 电脑临时运行。完整步骤见 [`relay/README.md`](relay/README.md)。
+
+   fnOS 上：把 `relay/server.js` 和 `relay/docker-compose.yml` 放进同一文件夹，在 Docker → Compose 里新建项目指向它，或 SSH 执行：
 
    ```bash
-   node server.js 8787
+   docker compose up -d
    ```
 
-2. 查该电脑局域网 IP（如 `192.168.1.10`），确保 HA 主机能访问它的 8787 端口（放行防火墙）。
+   Windows 上：双击 `relay/启动中继.bat`（需 Node.js 18+，无需安装依赖）。
+
+2. 查中继主机的局域网 IP（如 `192.168.1.10`），确保 HA 主机能访问它的 8787 端口。
 3. 在集成配置里把 **网关地址** 填为 `http://192.168.1.10:8787`：
    - 新安装：添加集成时直接填写；
    - 已安装：集成 → **配置** → 修改网关地址 → 保存（自动重载生效）。
-4. 查看 `relay/relay.log`，出现 `上游HTTP 200` 即正常。
+4. 查看日志（`logs/relay.log` 或 `docker logs tcwt-relay`），出现 `上游HTTP 200` 即正常。
 
-> 若这台电脑的出口 IP 本身也被 WAF 拦（relay 日志显示上游 403），换一台能正常打开营业厅的电脑或网络再试。
+> 若中继主机的出口 IP 本身也被 WAF 拦（日志显示上游 403），换一台能正常打开营业厅的主机或网络出口再试。中继需常开，所以放 NAS 比 Windows 电脑更合适。
 
 ## 传感器清单
 

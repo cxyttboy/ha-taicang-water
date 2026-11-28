@@ -16,7 +16,8 @@ const path = require('path');
 
 const PORT = parseInt(process.argv[2], 10) || 8787;
 const TARGET = 'https://www.tcwt.net/wechat_interface/wechat/interface';
-const LOG_FILE = path.join(__dirname, 'relay.log');
+// 日志路径可用环境变量覆盖，方便 Docker 挂载到 NAS 目录持久化；默认脚本同目录
+const LOG_FILE = process.env.RELAY_LOG_FILE || path.join(__dirname, 'relay.log');
 
 function log(msg) {
   const line = `[${new Date().toISOString()}] ${msg}`;

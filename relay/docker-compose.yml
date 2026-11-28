@@ -1,0 +1,14 @@
+services:
+  tcwt-relay:
+    image: node:22-alpine
+    container_name: tcwt-relay
+    restart: unless-stopped
+    command: ["node", "/app/server.js", "8787"]
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./server.js:/app/server.js:ro
+      - ./logs:/app/logs
+    environment:
+      RELAY_LOG_FILE: /app/logs/relay.log
+      TZ: Asia/Shanghai
