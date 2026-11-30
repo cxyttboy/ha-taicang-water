@@ -1,7 +1,7 @@
 """太仓水务 Home Assistant 集成"""
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -34,12 +34,15 @@ class TaicangWaterCoordinator(DataUpdateCoordinator[dict]):
         )
         self.api = api
         self.user_no = user_no
+        # DataUpdateCoordinator 没有内置时间戳属性，这里自己维护，供传感器使用
+        self.last_update_success_time: datetime | None = None
 
     async def _async_update_data(self) -> dict:
         try:
             data = await self.api.async_get_all_data()
         except Exception as exc:
             raise UpdateFailed(f"拉取太仓水务数据失败: {exc}") from exc
+        self.last_update_success_time = datetime.now(timezone.utc)
         # 全部子请求都失败才判定为整体失败；部分失败仍产出可用数据
         if len(data) <= 1 and data.get("_errors"):
             raise UpdateFailed("; ".join(data["_errors"]))
