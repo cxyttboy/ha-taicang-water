@@ -14,6 +14,7 @@ from .api import TaicangWaterApi, TaicangWaterError
 from .const import (
     CONF_GATEWAY_URL,
     CONF_SCAN_INTERVAL,
+    CONF_TWO_DAY_SMOOTH,
     CONF_USER_NO,
     DEFAULT_GATEWAY_URL,
     DEFAULT_NAME,
@@ -44,6 +45,10 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_GATEWAY_URL,
                 default=user_input.get(CONF_GATEWAY_URL, DEFAULT_GATEWAY_URL),
             ): str,
+            vol.Optional(
+                CONF_TWO_DAY_SMOOTH,
+                default=user_input.get(CONF_TWO_DAY_SMOOTH, True),
+            ): bool,
         }
         if show_skip:
             schema[vol.Optional(CONF_SKIP_VALIDATION, default=False)] = bool
@@ -99,6 +104,7 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
                                 CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_HOURS
                             ),
                             CONF_GATEWAY_URL: gateway_url,
+                            CONF_TWO_DAY_SMOOTH: user_input.get(CONF_TWO_DAY_SMOOTH, True),
                         },
                     )
 
@@ -147,6 +153,13 @@ class TaicangWaterOptionsFlow(OptionsFlow):
                         entry.data.get(CONF_GATEWAY_URL, DEFAULT_GATEWAY_URL),
                     ),
                 ): str,
+                vol.Optional(
+                    CONF_TWO_DAY_SMOOTH,
+                    default=entry.options.get(
+                        CONF_TWO_DAY_SMOOTH,
+                        entry.data.get(CONF_TWO_DAY_SMOOTH, True),
+                    ),
+                ): bool,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

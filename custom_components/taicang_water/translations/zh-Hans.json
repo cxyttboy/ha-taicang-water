@@ -9,7 +9,8 @@
           "name": "名称",
           "scan_interval": "刷新间隔（小时，1-168）",
           "gateway_url": "网关地址（默认官方直连；若 HA 被 WAF 拦截，填中继代理地址如 http://192.168.1.10:8787）",
-          "skip_validation": "跳过连接验证（网络受限时勾选，稍后由传感器重试）"
+          "skip_validation": "跳过连接验证（网络受限时勾选，稍后由传感器重试）",
+          "two_day_smooth": "隔日上传摊平（水表两天上报一次时开启，把上传日的合计均摊到两天）"
         }
       }
     },
@@ -17,10 +18,11 @@
       "step": {
         "init": {
           "title": "太仓水务设置",
-          "description": "修改刷新间隔或网关地址。若 HA 无法直连水务接口（403），请在此填入中继代理地址。",
+          "description": "修改刷新间隔、网关地址或隔日上传摊平。若 HA 无法直连水务接口（403），请在此填入中继代理地址。",
           "data": {
             "scan_interval": "刷新间隔（小时，1-168）",
-            "gateway_url": "网关地址（默认官方直连；中继代理如 http://192.168.1.10:8787）"
+            "gateway_url": "网关地址（默认官方直连；中继代理如 http://192.168.1.10:8787）",
+            "two_day_smooth": "隔日上传摊平（开启后把上传日合计均摊到两天，默认开启）"
           }
         }
       }
@@ -60,7 +62,8 @@
       "yesterday_usage": { "name": "昨日用水量" },
       "water_energy_dashboard": { "name": "能源面板用水量" },
       "last_update": { "name": "数据更新时间" },
-      "data_source": { "name": "数据状态" }
+      "data_source": { "name": "数据状态" },
+      "aux_info": { "name": "辅助信息（用电卡片）" }
     }
   }
 }

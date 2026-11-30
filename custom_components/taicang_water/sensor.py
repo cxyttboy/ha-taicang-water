@@ -9,6 +9,7 @@
 """
 
 import logging
+import re
 from datetime import datetime
 from typing import Any, Optional
 
@@ -20,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import TaicangWaterCoordinator
-from .const import CONF_USER_NO, DOMAIN, SENSOR_TYPES
+from .const import CONF_TWO_DAY_SMOOTH, CONF_USER_NO, DOMAIN, SENSOR_TYPES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,6 +61,107 @@ def _parse_datetime(value: Any) -> Optional[datetime]:
     return None
 
 
+# ---- 辅助信息（electricity-info-card）字段归一化 ----
+_DAY_KEYS = (
+    "rq", "kfrq", "ysrq", "jzrq", "date", "day", "statDate", "useDate",
+    "dataDate", "createTime", "time", "rqDate", "waterDate",
+)
+_MONTH_KEYS = (
+    "recMonth", "month", "y_m", "ym", "billMonth", "rlmonth", "acctMonth",
+)
+
+
+def _norm_day(value: Any) -> Optional[str]:
+    """任意日期表示 -> 'YYYY-MM-DD'，无法识别返回 None"""
+    if not value:
+        return None
+    s = str(value).strip()
+    m = re.search(r"(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})", s)
+    if not m:
+        m = re.fullmatch(r"(20\d{2})(\d{2})(\d{2})", s)
+    if not m:
+        return None
+    y, mo, d = (int(x) for x in m.groups())
+    if not (1 <= mo <= 12 and 1 <= d <= 31):
+        return None
+    return f"{y:04d}-{mo:02d}-{d:02d}"
+
+
+def _norm_month(value: Any) -> Optional[str]:
+    """任意月份表示 -> 'YYYY-MM'，无法识别返回 None"""
+    if not value:
+        return None
+    s = str(value).strip()
+    m = re.search(r"(20\d{2})[-/.年](\d{1,2})", s)
+    if not m:
+        m = re.fullmatch(r"(20\d{2})(\d{2})", s)
+    if not m:
+        return None
+    y, mo = int(m.group(1)), int(m.group(2))
+    if not (1 <= mo <= 12):
+        return None
+    return f"{y:04d}-{mo:02d}"
+
+
+def _pick_field(obj: dict, keys: tuple, normalizer) -> Optional[str]:
+    """优先按候选键取值，失败后扫描全部字符串值"""
+    for key in keys:
+        if key in obj:
+            got = normalizer(obj.get(key))
+            if got:
+                return got
+    for value in obj.values():
+        if isinstance(value, (str, int, float)):
+            got = normalizer(value)
+            if got:
+                return got
+    return None
+
+
+def _pick_day(obj: dict) -> Optional[str]:
+    return _pick_field(obj, _DAY_KEYS, _norm_day)
+
+
+def _pick_month(obj: dict) -> Optional[str]:
+    return _pick_field(obj, _MONTH_KEYS, _norm_month)
+
+
+def _smooth_two_day(values: list[float]) -> list[float]:
+    """把「两天一上传」的用量还原到每一天。
+
+    水务远传表每两天上报一次：上传日写入**前一日 + 当日**的合计，
+    非上传日为 0。真实每天 1 吨时接口返回 2,0,2,0,...。
+
+    处理规则（按日期升序）：
+    - 非零日与它**前面**紧邻的零值日配对，合计量均摊到这两天；
+      这样即使窗口最后一天刚好是上传日（2,0,2），今天也能还原成 1。
+    - 序列首日没有前一日可配对：其合计有一天落在窗口之外，折半保留。
+    - 前一日也是非零（逐日上传）时不拆分，保持真实值。
+    - 已被配对过的零值日不重复使用。
+    """
+    # 没有零值日说明是逐日上传，不存在隔日合计，直接返回
+    if not any(v is not None and v == 0 for v in values):
+        return list(values)
+
+    n = len(values)
+    out = list(values)
+    paired: set[int] = set()
+    for i in range(n):
+        v = values[i]
+        if v is None or v <= 0:
+            continue
+        if i > 0 and (i - 1) not in paired and (values[i - 1] or 0) == 0:
+            half = round(v / 2, 2)
+            out[i] = half
+            out[i - 1] = half
+            paired.add(i)
+            paired.add(i - 1)
+        elif i == 0:
+            # 窗口外还有一天被这次上传覆盖，只保留属于首日的那一半
+            out[0] = round(v / 2, 2)
+    return out
+
+
 class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
     """太仓水务数据传感器"""
 
@@ -70,6 +172,13 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         self._key = key
         self._cfg = cfg
         self._user_no = entry.data[CONF_USER_NO]
+        # 隔日上传摊平：options 优先，默认开启
+        self._two_day_smooth = bool(
+            entry.options.get(
+                CONF_TWO_DAY_SMOOTH,
+                entry.data.get(CONF_TWO_DAY_SMOOTH, True),
+            )
+        )
 
         self._attr_unique_id = f"taicang_water_{self._user_no}_{key}"
         self._attr_name = cfg["name"]
@@ -122,6 +231,30 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
 
     def _daily(self) -> list:
         return (self.coordinator.data or {}).get("daily", {}).get("list", []) or []
+
+    def _daily_series(self) -> list[dict]:
+        """按日期升序返回日用水序列，并按配置摊平隔日上传的合计值。
+
+        每一项含 day / num（摊平后）/ raw_num（接口原值）。
+        日期无法识别的条目保留在序列末尾，不参与日期排序键。
+        """
+        rows: list[dict] = []
+        for d in self._daily():
+            num = _to_float(d.get("yssl"))
+            if num is None:
+                continue
+            rows.append({
+                "day": _pick_day(d),
+                "num": num,
+                "raw_num": num,
+            })
+        rows.sort(key=lambda r: r["day"] or "9999-99-99")
+
+        if self._two_day_smooth:
+            smoothed = _smooth_two_day([r["num"] for r in rows])
+            for row, value in zip(rows, smoothed):
+                row["num"] = value
+        return rows
 
     @property
     def native_value(self):
@@ -217,9 +350,11 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
                         found = True
             return round(total, 2) if found else None
         if key == "today_usage":
-            return _to_float(daily[-1].get("yssl")) if daily else None
+            series = self._daily_series()
+            return series[-1]["num"] if series else None
         if key == "yesterday_usage":
-            return _to_float(daily[-2].get("yssl")) if len(daily) >= 2 else None
+            series = self._daily_series()
+            return series[-2]["num"] if len(series) >= 2 else None
         if key == "water_energy_dashboard":
             if daily:
                 return _to_float(daily[-1].get("ycEcode"))
@@ -227,4 +362,130 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
                 return _to_float(monthly[0].get("readEcode"))
             return None
 
+        # ---- 辅助信息（electricity-info-card 直接用）----
+        # 卡片把 sensor.state 当作余额，因此这里返回账户余额。
+        if key == "aux_info":
+            return _to_float(self._account().get("balance"))
+
         return None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """electricity-info-card 所需的辅助属性。
+
+        卡片固定读取 date / daylist / monthlist / yearlist，且月/年字段名为
+        *EleNum / *EleCost（水费场景沿用该命名，值分别为水量与水费）。
+        水务无峰谷分时，全部用量归入 NPq（平），其余时段置 0，避免图表 NaN。
+        """
+        if self._key != "aux_info":
+            return {}
+
+        monthly = self._monthly()
+        daily = self._daily()
+        payments = self._payments()
+
+        # 月单价：用于给日用水估算水费（日接口本身不带金额）
+        unit_price = {}
+        for m in monthly:
+            mk = _pick_month(m)
+            num = _to_float(m.get("water"))
+            cost = _to_float(m.get("chargeAmt"))
+            if mk and num and cost is not None and num > 0:
+                unit_price[mk] = round(cost / num, 4)
+
+        # ---- daylist：按日期升序，隔日上传值已摊平 ----
+        daylist = []
+        raw_daily = []
+        for row in self._daily_series():
+            day = row["day"]
+            num = row["num"]
+            if not day:
+                continue
+            mk = day[:7]
+            cost = round(num * unit_price.get(mk, 0.0), 2)
+            daylist.append({
+                "day": day,
+                "dayEleNum": round(num, 2),
+                "dayEleCost": cost,
+                "dayTPq": 0,
+                "dayPPq": 0,
+                "dayNPq": round(num, 2),
+                "dayVPq": 0,
+            })
+            raw_daily.append({"day": day, "raw_num": row["raw_num"], "num": round(num, 2)})
+        daylist.sort(key=lambda x: x["day"])
+
+        # ---- monthlist：降序，卡片把 monthlist[1] 当作上月 ----
+        monthlist = []
+        for m in monthly:
+            mk = _pick_month(m)
+            num = _to_float(m.get("water"))
+            cost = _to_float(m.get("chargeAmt"))
+            if not mk or (num is None and cost is None):
+                continue
+            num = num or 0.0
+            monthlist.append({
+                "month": mk,
+                "monthEleNum": round(num, 2),
+                "monthEleCost": round(cost, 2) if cost is not None else 0.0,
+                "monthTPq": 0,
+                "monthPPq": 0,
+                "monthNPq": round(num, 2),
+                "monthVPq": 0,
+            })
+        monthlist.sort(key=lambda x: x["month"], reverse=True)
+
+        # ---- yearlist：由月数据聚合，年份必须是字符串 ----
+        year_map: dict[str, dict] = {}
+        for item in monthlist:
+            y = item["month"][:4]
+            agg = year_map.setdefault(y, {
+                "year": y, "yearEleNum": 0.0, "yearEleCost": 0.0,
+                "yearTPq": 0, "yearPPq": 0, "yearNPq": 0.0, "yearVPq": 0,
+            })
+            agg["yearEleNum"] += item["monthEleNum"]
+            agg["yearEleCost"] += item["monthEleCost"]
+            agg["yearNPq"] += item["monthNPq"]
+        yearlist = []
+        for y in sorted(year_map, reverse=True):
+            agg = year_map[y]
+            agg["yearEleNum"] = round(agg["yearEleNum"], 2)
+            agg["yearEleCost"] = round(agg["yearEleCost"], 2)
+            agg["yearNPq"] = round(agg["yearNPq"], 2)
+            yearlist.append(agg)
+
+        # ---- 缴费记录：兼容 jiaofei_entity 与旧版 paylist ----
+        jiaofei = []
+        paylist = []
+        for p in payments:
+            dt = _parse_datetime(p.get("pdatetime"))
+            amount = _to_float(p.get("paidment"))
+            method = p.get("manageName") or ""
+            jiaofei.append({
+                "date": dt.strftime("%Y-%m-%d %H:%M:%S") if dt else str(p.get("pdatetime") or ""),
+                "pay_amount": amount,
+                "pay_mode": method,
+            })
+            paylist.append({
+                "payDate": dt.strftime("%Y-%m-%d %H:%M:%S") if dt else str(p.get("pdatetime") or ""),
+                "rcvAmt": str(amount) if amount is not None else "",
+                "payModeName": method,
+            })
+
+        ts = self.coordinator.last_update_success_time
+        date_str = ts.strftime("%Y-%m-%d %H:%M:%S") if ts else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        return {
+            "date": date_str,
+            "daylist": daylist,
+            "monthlist": monthlist,
+            "yearlist": yearlist,
+            "jiaofei": jiaofei,
+            "paylist": paylist,
+            "daily_raw": raw_daily,
+            "two_day_smooth": self._two_day_smooth,
+            "raw_keys": {
+                "daily": sorted({k for d in daily for k in d.keys()}),
+                "monthly": sorted({k for m in monthly for k in m.keys()}),
+            },
+        }

@@ -30,6 +30,7 @@ RSA_PRIVATE_KEY_B64 = (
 CONF_USER_NO = "user_no"          # 水费户号
 CONF_SCAN_INTERVAL = "scan_interval"  # 刷新间隔（小时）
 CONF_NAME = "name"
+CONF_TWO_DAY_SMOOTH = "two_day_smooth"  # 两天一上传的用水量摊平开关
 
 DEFAULT_NAME = "太仓水务"
 DEFAULT_SCAN_INTERVAL_HOURS = 24  # 日用水数据两天更新一次，24h 刷新足够
@@ -142,4 +143,11 @@ SENSOR_TYPES = {
     # --- 状态 ---
     "last_update": {"name": "数据更新时间", "unit": None, "icon": "mdi:clock-digital", "device_class": "timestamp", "state_class": None},
     "data_source": {"name": "数据状态", "unit": None, "icon": "mdi:information-outline", "device_class": None, "state_class": None},
+
+    # --- 供 electricity-info-card 使用的聚合辅助实体 ---
+    # state = 账户余额；attributes 输出 date/daylist/monthlist/yearlist。
+    "aux_info": {
+        "name": "辅助信息（用电卡片）", "unit": "CNY", "icon": "mdi:chart-line",
+        "device_class": "monetary", "state_class": None,
+    },
 }
