@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from . import TaicangWaterCoordinator
 from .const import CONF_TWO_DAY_SMOOTH, CONF_USER_NO, DOMAIN, SENSOR_TYPES
@@ -50,15 +51,25 @@ def _to_float(value: Any) -> Optional[float]:
 
 
 def _parse_datetime(value: Any) -> Optional[datetime]:
-    """解析 'YYYY-MM-DD HH:MM:SS' -> datetime"""
+    """解析日期时间字符串 -> 带时区的 datetime（HA timestamp sensor 要求 aware）"""
     if not value:
         return None
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y/%m/%d"):
-        try:
-            return datetime.strptime(str(value), fmt)
-        except ValueError:
-            continue
-    return None
+    s = str(value).strip()
+    dt = dt_util.parse_datetime(s)
+    if dt is None:
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y/%m/%d"):
+            try:
+                dt = datetime.strptime(s, fmt)
+                break
+            except ValueError:
+                continue
+    if dt is None:
+        return None
+    # naive -> 按 HA 配置的本地时区补上时区信息（兼容 zoneinfo / pytz）
+    if dt.tzinfo is None:
+        tz = dt_util.DEFAULT_TIME_ZONE
+        dt = dt.replace(tzinfo=tz) if hasattr(tz, "key") else tz.localize(dt)
+    return dt
 
 
 # ---- 辅助信息（electricity-info-card）字段归一化 ----
