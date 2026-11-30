@@ -263,7 +263,7 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
 
         # ---- 状态 ----
         if key == "last_update":
-            return self.coordinator.last_update_success_time
+            return getattr(self.coordinator, "last_update_success_time", None)
         if key == "data_source":
             errors = data.get("_errors", [])
             if not data:
@@ -472,7 +472,7 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
                 "payModeName": method,
             })
 
-        ts = self.coordinator.last_update_success_time
+        ts = getattr(self.coordinator, "last_update_success_time", None)
         date_str = ts.strftime("%Y-%m-%d %H:%M:%S") if ts else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         return {
