@@ -19,7 +19,6 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.util import dt as dt_util
 
 from . import TaicangWaterCoordinator
 from .const import CONF_TWO_DAY_SMOOTH, CONF_USER_NO, DOMAIN, SENSOR_TYPES
@@ -51,25 +50,15 @@ def _to_float(value: Any) -> Optional[float]:
 
 
 def _parse_datetime(value: Any) -> Optional[datetime]:
-    """解析日期时间字符串 -> 带时区的 datetime（HA timestamp sensor 要求 aware）"""
+    """解析 'YYYY-MM-DD HH:MM:SS' -> datetime"""
     if not value:
         return None
-    s = str(value).strip()
-    dt = dt_util.parse_datetime(s)
-    if dt is None:
-        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y/%m/%d"):
-            try:
-                dt = datetime.strptime(s, fmt)
-                break
-            except ValueError:
-                continue
-    if dt is None:
-        return None
-    # naive -> 按 HA 配置的本地时区补上时区信息（兼容 zoneinfo / pytz）
-    if dt.tzinfo is None:
-        tz = dt_util.DEFAULT_TIME_ZONE
-        dt = dt.replace(tzinfo=tz) if hasattr(tz, "key") else tz.localize(dt)
-    return dt
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(str(value), fmt)
+        except ValueError:
+            continue
+    return None
 
 
 # ---- 辅助信息（electricity-info-card）字段归一化 ----
@@ -416,6 +405,9 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
             cost = round(num * unit_price.get(mk, 0.0), 2)
             daylist.append({
                 "day": day,
+                # v4 卡片对非电类型走“标准数组”检测，要求 usage/amount/day 字段
+                "usage": round(num, 2),
+                "amount": cost,
                 "dayEleNum": round(num, 2),
                 "dayEleCost": cost,
                 "dayTPq": 0,
@@ -435,10 +427,16 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
             if not mk or (num is None and cost is None):
                 continue
             num = num or 0.0
+            month_cost = round(cost, 2) if cost is not None else 0.0
             monthlist.append({
                 "month": mk,
+                # 标准数组检测字段：date 用 day（YYYY-MM），usage/amount 为用量与金额
+                "day": mk,
+                "date": mk,
+                "usage": round(num, 2),
+                "amount": month_cost,
                 "monthEleNum": round(num, 2),
-                "monthEleCost": round(cost, 2) if cost is not None else 0.0,
+                "monthEleCost": month_cost,
                 "monthTPq": 0,
                 "monthPPq": 0,
                 "monthNPq": round(num, 2),
@@ -451,18 +449,24 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         for item in monthlist:
             y = item["month"][:4]
             agg = year_map.setdefault(y, {
-                "year": y, "yearEleNum": 0.0, "yearEleCost": 0.0,
+                "year": y, "day": y, "date": y, "usage": 0.0, "amount": 0.0,
+                "yearEleNum": 0.0, "yearEleCost": 0.0,
                 "yearTPq": 0, "yearPPq": 0, "yearNPq": 0.0, "yearVPq": 0,
             })
             agg["yearEleNum"] += item["monthEleNum"]
             agg["yearEleCost"] += item["monthEleCost"]
             agg["yearNPq"] += item["monthNPq"]
+            # 同步累加 v4 标准字段
+            agg["usage"] += item["usage"]
+            agg["amount"] += item["amount"]
         yearlist = []
         for y in sorted(year_map, reverse=True):
             agg = year_map[y]
             agg["yearEleNum"] = round(agg["yearEleNum"], 2)
             agg["yearEleCost"] = round(agg["yearEleCost"], 2)
             agg["yearNPq"] = round(agg["yearNPq"], 2)
+            agg["usage"] = round(agg["usage"], 2)
+            agg["amount"] = round(agg["amount"], 2)
             yearlist.append(agg)
 
         # ---- 缴费记录：兼容 jiaofei_entity 与旧版 paylist ----
