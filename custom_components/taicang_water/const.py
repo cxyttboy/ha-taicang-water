@@ -124,12 +124,14 @@ SENSOR_TYPES = {
         "name": "年度累计用水量", "unit": "m³", "icon": "mdi:sigma",
         "device_class": "water", "state_class": "total_increasing",
     },
+    # 远传表数据滞后 1~2 天，原「今日」实际为昨日数据，名称整体前移一日。
+    # 仅改显示名称，entity_id 与取值逻辑（series[-1] / series[-2]）均不变。
     "today_usage": {
-        "name": "今日用水量", "unit": "m³", "icon": "mdi:water-drop",
+        "name": "昨日用水量", "unit": "m³", "icon": "mdi:water-drop",
         "device_class": "water", "state_class": None,
     },
     "yesterday_usage": {
-        "name": "昨日用水量", "unit": "m³", "icon": "mdi:water-drop",
+        "name": "前日用水量", "unit": "m³", "icon": "mdi:water-drop",
         "device_class": "water", "state_class": None,
     },
 
