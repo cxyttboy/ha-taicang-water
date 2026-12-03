@@ -35,6 +35,20 @@ CONF_TWO_DAY_SMOOTH = "two_day_smooth"  # 两天一上传的用水量摊平开�
 DEFAULT_NAME = "太仓水务"
 DEFAULT_SCAN_INTERVAL_HOURS = 24  # 日用水数据两天更新一次，24h 刷新足够
 
+# ============ 阶梯水价（用户实账单确认，按自然年累计，单位：吨 / 元每吨）============
+# 1 m³ 水 ≈ 1 吨，卡片 electricity-info-card 的水费单位固定显示为 t。
+WATER_TIER1_MAX = 216          # 第一档上限（吨）
+WATER_TIER1_PRICE = 2.91       # 第一档水价（元/吨）
+WATER_TIER2_MAX = 300          # 第二档上限，同时是第三档起始量（吨）
+WATER_TIER2_PRICE = 3.71       # 第二档水价（元/吨）
+WATER_TIER3_PRICE = 6.11       # 第三档水价（元/吨）
+WATER_BILLING_CYCLE = "1.1-12.31"
+WATER_USAGE_UNIT = "t"         # 卡片/账单口径：吨
+WATER_PRICE_UNIT = "元/t"      # 卡片/账单口径：元每吨
+
+# 双月账期垃圾处理费 8 元（4 元/月），账单 chargeAmt 中已包含，不在卡片中重复计算。
+WATER_GARBAGE_FEE_PER_CYCLE = 8.0
+
 # ============ 业务方法名 ============
 METHOD_ACCOUNT = "CXQF"          # 用户基础信息/余额
 METHOD_BILLS = "CXZDJL"          # 账单记录
@@ -124,14 +138,15 @@ SENSOR_TYPES = {
         "name": "年度累计用水量", "unit": "m³", "icon": "mdi:sigma",
         "device_class": "water", "state_class": "total_increasing",
     },
-    # 远传表数据滞后 1~2 天，原「今日」实际为昨日数据，名称整体前移一日。
-    # 仅改显示名称，entity_id 与取值逻辑（series[-1] / series[-2]）均不变。
+    # 远传表数据滞后 1~2 天。显示名由 sensor.py 按数据实际日期动态生成
+    # （如「2026-12-01 用水量」），不再写死「昨日/前日」。
+    # entity_id 与取值逻辑（series[-1] / series[-2]）均不变。
     "today_usage": {
-        "name": "昨日用水量", "unit": "m³", "icon": "mdi:water-drop",
+        "name": "用水量（最近一日）", "unit": "m³", "icon": "mdi:water-drop",
         "device_class": "water", "state_class": None,
     },
     "yesterday_usage": {
-        "name": "前日用水量", "unit": "m³", "icon": "mdi:water-drop",
+        "name": "用水量（前一日）", "unit": "m³", "icon": "mdi:water-drop",
         "device_class": "water", "state_class": None,
     },
 
