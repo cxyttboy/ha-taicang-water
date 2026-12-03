@@ -39,7 +39,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-UNIT_MAP = {"CNY": "CNY", "m³": "m³"}
+UNIT_MAP = {"CNY": "CNY", "m³": "m³", "t": "t", "元/t": "元/t"}
 
 
 async def async_setup_entry(
@@ -322,6 +322,18 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
     def native_value(self):
         key = self._key
         data = self.coordinator.data or {}
+
+        # ---- 阶梯水价（固定值，集成内直接可见）----
+        tier_values = {
+            "tier1_max": WATER_TIER1_MAX,
+            "tier1_price": WATER_TIER1_PRICE,
+            "tier2_max": WATER_TIER2_MAX,
+            "tier2_price": WATER_TIER2_PRICE,
+            "tier3_price": WATER_TIER3_PRICE,
+            "billing_cycle": WATER_BILLING_CYCLE,
+        }
+        if key in tier_values:
+            return tier_values[key]
 
         # ---- 状态 ----
         if key == "last_update":
