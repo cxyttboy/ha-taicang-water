@@ -272,7 +272,7 @@ class TaicangWaterApi:
             {"userNo": self.user_no, "recsMonth": start, "receMonth": end},
         )
 
-    async def async_get_daily_usage(self, rows: int = 7) -> dict:
+    async def async_get_daily_usage(self, rows: int = 30) -> dict:
         return await self.call(METHOD_DAILY_USAGE, {"userNo": self.user_no, "yrownum": str(rows)})
 
     async def async_get_notice(self) -> dict:
