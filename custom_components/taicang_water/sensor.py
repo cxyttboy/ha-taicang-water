@@ -10,7 +10,7 @@
 
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -437,9 +437,10 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
             return None
 
         # ---- 辅助信息（electricity-info-card 直接用）----
-        # 卡片把 sensor.state 当作余额，因此这里返回账户余额。
+        # 水费不支持预交，卡片把 sensor.state 当作金额显示，因此返回应付/欠费金额，
+        # 而不是账户余额（账户余额恒为 0，显示出来没有意义）。
         if key == "aux_info":
-            return _to_float(self._account().get("balance"))
+            return _to_float(self._account().get("payableMoney"))
 
         return None
 
@@ -458,25 +459,26 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         daily = self._daily()
         payments = self._payments()
 
-        # 月单价：用于给日用水估算水费（日接口本身不带金额）
-        unit_price = {}
-        for m in monthly:
-            mk = _pick_month(m)
-            num = _to_float(m.get("water"))
-            cost = _to_float(m.get("chargeAmt"))
-            if mk and num and cost is not None and num > 0:
-                unit_price[mk] = round(cost / num, 4)
-
-        # ---- daylist：按日期升序，隔日上传值已摊平 ----
+        # ---- daylist：最近 30 天、降序（v4 卡片取第一条有效数据作为“数据日期”）----
+        # 接口只返回 7 天，缺失日期补 0，日历才能完整显示 30 天；已摊平隔日上传值。
+        day_by_date = {
+            row["day"]: row["num"]
+            for row in self._daily_series()
+            if row["day"]
+        }
+        raw_by_date = {
+            row["day"]: row["raw_num"]
+            for row in self._daily_series()
+            if row["day"]
+        }
         daylist = []
         raw_daily = []
-        for row in self._daily_series():
-            day = row["day"]
-            num = row["num"]
-            if not day:
-                continue
-            mk = day[:7]
-            cost = round(num * unit_price.get(mk, 0.0), 2)
+        today = date.today()
+        for offset in range(29, -1, -1):
+            day = (today - timedelta(days=offset)).isoformat()
+            num = day_by_date.get(day, 0.0)
+            # 日用水接口不带金额，按一档水价 2.91 元/吨估算；垃圾费只在账单中计，不摊到日费用
+            cost = round(num * WATER_TIER1_PRICE, 2)
             daylist.append({
                 "day": day,
                 # v4 卡片对非电类型走“标准数组”检测，要求 usage/amount/day 字段
@@ -489,8 +491,12 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
                 "dayNPq": round(num, 2),
                 "dayVPq": 0,
             })
-            raw_daily.append({"day": day, "raw_num": row["raw_num"], "num": round(num, 2)})
-        daylist.sort(key=lambda x: x["day"])
+            if day in day_by_date:
+                raw_daily.append({
+                    "day": day,
+                    "raw_num": raw_by_date.get(day, num),
+                    "num": round(num, 2),
+                })
 
         # ---- monthlist：降序，卡片把 monthlist[1] 当作上月 ----
         monthlist = []
@@ -564,8 +570,18 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         ts = getattr(self.coordinator, "last_update_success_time", None)
         date_str = ts.strftime("%Y-%m-%d %H:%M:%S") if ts else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+        # 水费不预交，只有欠费时才谈“还能用多少天”：按当年日均水费估算
+        payable = _to_float(self._account().get("payableMoney")) or 0.0
+        current_year_amount = next(
+            (i.get("amount", 0.0) for i in yearlist if i.get("year") == str(datetime.now().year)),
+            0.0,
+        )
+        avg_daily_cost = current_year_amount / 365 if current_year_amount else 0.0
+        remaining_days = int(payable // avg_daily_cost) if avg_daily_cost > 0 and payable > 0 else 0
+
         return {
             "date": date_str,
+            "剩余天数": remaining_days,
             "daylist": daylist,
             "monthlist": monthlist,
             "yearlist": yearlist,
