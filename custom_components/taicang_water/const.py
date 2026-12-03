@@ -157,6 +157,32 @@ SENSOR_TYPES = {
         "entity_registry_enabled_default": True,
     },
 
+    # --- 阶梯水价（固定值，直接可见；同样的数据也写入 aux_info 的「计费标准」属性）---
+    "tier1_max": {
+        "name": "一档上限", "unit": "t", "icon": "mdi:numeric-1-circle-outline",
+        "device_class": None, "state_class": None,
+    },
+    "tier1_price": {
+        "name": "一档水价", "unit": "元/t", "icon": "mdi:currency-cny",
+        "device_class": None, "state_class": None,
+    },
+    "tier2_max": {
+        "name": "二档上限", "unit": "t", "icon": "mdi:numeric-2-circle-outline",
+        "device_class": None, "state_class": None,
+    },
+    "tier2_price": {
+        "name": "二档水价", "unit": "元/t", "icon": "mdi:currency-cny",
+        "device_class": None, "state_class": None,
+    },
+    "tier3_price": {
+        "name": "三档水价", "unit": "元/t", "icon": "mdi:currency-cny",
+        "device_class": None, "state_class": None,
+    },
+    "billing_cycle": {
+        "name": "阶梯计费周期", "unit": None, "icon": "mdi:calendar-range",
+        "device_class": None, "state_class": None,
+    },
+
     # --- 状态 ---
     "last_update": {"name": "数据更新时间", "unit": None, "icon": "mdi:clock-digital", "device_class": "timestamp", "state_class": None},
     "data_source": {"name": "数据状态", "unit": None, "icon": "mdi:information-outline", "device_class": None, "state_class": None},
