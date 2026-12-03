@@ -10,7 +10,7 @@
 - 最近账单金额 / 用水量 / 月份 / 是否已缴
 - 最近缴费金额 / 时间 / 方式，年度缴费次数与总额
 - 本期用水量 / 水费、年度累计用水量
-- 今日 / 昨日用水量、水表读数（远传表用户）
+- 最近两日用水量（按接口实际日期动态命名，如「2026-12-01 用水量」）、水表读数（远传表用户）
 - 提供 `能源面板用水量` 传感器，可直接加入 HA 能源面板做用水趋势统计
 - **辅助信息实体**：可对接 `electricity-info-card` 等自定义卡片，展示日/月/年用水与缴费记录
 - **隔日上传摊平**：把两天一上传的合计用量还原到每一天（默认开启）
@@ -50,7 +50,7 @@
 
 - 把每个上传日的合计与其**前一日**配对，均摊到两天（`2,0,2` → `1,1,1`）；
 - 序列首日折半（另一半落在窗口之外）；
-- `今日用水量` / `昨日用水量` 传感器与辅助信息卡片的日序列都使用摊平后的值；
+- 最近两日的用水量传感器与辅助信息卡片的日序列都使用摊平后的值；传感器名称直接显示该条数据对应的日期；
 - 原始值保留在辅助信息实体的 `daily_raw` 属性中，便于核对。
 
 > 注意：摊平只作用于**日维度**。月用量、年用量、账单金额等来自独立接口，不受影响。
@@ -64,14 +64,19 @@
 ```yaml
 type: custom:electricity-info-card
 theme: light
-name: 太仓水务
-entity: sensor.taicang_water_1234_aux_info    # 换成你 HA 里的实际实体 ID
-jiaofei_entity: >-
-  sensor.taicang_water_1234_aux_info,[node:jiaofei,date:date,pay_amount:pay_amount,pay_mode:pay_mode]
-hide:
-  - time-distribution-bar
-  - pie-chart-section
+name: 太仓水费
+multiclass:
+  "1":
+    utility_type: water
+    info: 悦章水费
+    entity: sensor.taicang_water_1234_aux_info    # 换成你 HA 里的实际实体 ID
+    jiaofei_entity: >-
+      sensor.taicang_water_1234_aux_info,[node:jiaofei,date:date,pay_amount:pay_amount,pay_mode:pay_mode]
+    hide: time-distribution-bar,pie-chart-section
 ```
+
+> `hide` 必须是逗号分隔的字符串，不能写成 YAML 列表。
+> 卡片 v4 要求 `utility_type` / `entity` / `jiaofei_entity` / `hide` 写在 `multiclass` 子项下。
 
 字段映射：
 
@@ -85,8 +90,19 @@ hide:
 | `jiaofei` / `paylist` | 缴费记录（`paidment` / `pdatetime` / `manageName`） |
 
 水务没有峰谷分时，全部用量归入 NPq（平），其余时段为 0。
-卡片内部标签固定为「度 / 元 / 元每度」，在水务场景表示水量 / 水费，属文案差异，不影响数据。
-阶梯水价需按当地政策在卡片里配置 `tier1_max` 等参数，集成未内置阶梯规则。
+卡片 water 类型的用量单位固定为 `t`（吨，1 m³ ≈ 1 吨），价格单位为 `元/t`。
+
+**阶梯水价已内置在集成中**（按自然年累计）：
+
+| 档位 | 年累计用水量 | 单价 |
+|---|---|---|
+| 一档 | 0–216 吨 | 2.91 元/吨 |
+| 二档 | 216–300 吨 | 3.71 元/吨 |
+| 三档 | 300 吨以上 | 6.11 元/吨 |
+
+集成在 `aux_info` 实体上输出 `计费标准` / `tier_config` 属性，卡片会自动读取。
+因此**卡片 YAML 里不要再写 `tier1_max` / `tier1_price` 等参数**，否则卡片会优先用 YAML 值而忽略集成属性。
+双月账期垃圾处理费 8 元（4 元/月×2）已包含在接口账单金额 `chargeAmt` 中，不重复计算。
 
 **日期字段兼容**：源码中没有真实抓包样例，日期/月份字段名做了多候选兼容（`rq`、`date`、`day`、`recMonth`、`month` 等），找不到时会扫描全部字符串值匹配日期格式。若部署后 `daylist` / `monthlist` 为空，请查看 `aux_info` 实体的 `raw_keys.daily` 与 `raw_keys.monthly` 属性并反馈真实字段名。
 
@@ -128,7 +144,7 @@ hide:
 | 年度缴费次数 / 总额 | CXJFJL2FY | — / ¥ |
 | 本期用水量 / 水费 | CXSFSL | m³ / ¥ |
 | 年度累计用水量 / 水表读数 | CXSFSL / CXYCSFSL | m³ |
-| 今日 / 昨日用水量（已摊平） | CXYCSFSL | m³ |
+| 最近两日用水量（已摊平，按实际日期命名） | CXYCSFSL | m³ |
 | 能源面板用水量 | CXYCSFSL / CXSFSL | m³ |
 | 辅助信息（用电卡片） | 聚合 | ¥ |
 | 数据更新时间 / 数据状态 | — | — |
@@ -169,6 +185,12 @@ body: requestJsonStr={"data":"<AES密文>","key":"<RSA加密的密钥>"}
 - **配置时提示「无法连接到水务服务器」**：
   - 看界面上的「诊断信息」：`HTTP 403` + `/.safeli...` 即雷池 WAF 拦截（Python TLS 指纹问题），按「[WAF 403 解决：中继代理](#waf-403-解决中继代理)」配置中继；`网络请求失败/timeout` 则是 HA 到该主机的网络不通。
   - 勾选「跳过连接验证」只能让集成先装上，拿不到数据，不能解决 403。
+
+## 版本
+
+- 1.2.3：内置阶梯水价（216/300 吨，2.91/3.71/6.11 元/吨）并通过 `计费标准` 属性输出；最近两日用水量按实际日期动态命名；补回 timestamp 时区修复。
+- 1.2.2：兼容 `electricity-info-card` v4 的 `usage` / `amount` / `day` 标准字段。
+- 1.2.1：远传表显示名称整体前移一日，避免「今日」误读。
 
 ## 致谢
 
