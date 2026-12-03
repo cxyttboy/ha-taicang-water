@@ -186,14 +186,25 @@ def _smooth_two_day(values: list[float]) -> list[float]:
     return out
 
 
-def build_billing_standard(year: Optional[int] = None) -> dict:
+def build_billing_standard(year: Optional[int] = None, year_usage: float = 0.0) -> dict:
     """生成 electricity-info-card 可识别的「计费标准」对象。
 
     卡片 v4 对 water/gas 类型，若 YAML 未手动写 tier1_max/tier1_price 等，
     会从实体属性的 `计费标准` 节点自动读取阶梯额度与单价。
     字段名按卡片源码（renderPriceBlock / updateTierDisplay）约定生成。
+
+    year_usage: 当年累计用水量（吨）。卡片阶梯指示器（updateTierIndicator）
+    读取「年阶梯累计用水量」与「当前年阶梯档」；若这两个字段缺失，卡片会
+    回退用 daylist 最近 30 天数据推断档位与用量，导致阶梯标记显示成短期
+    用量（如 3.9 吨）而非真实年累计（如 50 吨）。因此这里必须一并输出。
     """
     y = year or datetime.now().year
+    if year_usage <= WATER_TIER1_MAX:
+        current_tier = "第1档"
+    elif year_usage <= WATER_TIER2_MAX:
+        current_tier = "第2档"
+    else:
+        current_tier = "第3档"
     return {
         "计费标准": "年阶梯",
         "年阶梯第2档起始用水量": WATER_TIER1_MAX,
@@ -201,6 +212,8 @@ def build_billing_standard(year: Optional[int] = None) -> dict:
         "年阶梯第1档水价": WATER_TIER1_PRICE,
         "年阶梯第2档水价": WATER_TIER2_PRICE,
         "年阶梯第3档水价": WATER_TIER3_PRICE,
+        "当前年阶梯档": current_tier,
+        "年阶梯累计用水量": round(year_usage, 2),
         "当前年阶梯起始日期": f"{y}.01.01",
         "当前年阶梯结束日期": f"{y}.12.31",
         "计费周期": WATER_BILLING_CYCLE,
@@ -576,12 +589,15 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         ts = getattr(self.coordinator, "last_update_success_time", None)
         date_str = ts.strftime("%Y-%m-%d %H:%M:%S") if ts else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        # 水费不预交，只有欠费时才谈“还能用多少天”：按当年日均水费估算
+        # 水费不预交，只有欠费时才谈"还能用多少天"：按当年日均水费估算
         payable = _to_float(self._account().get("payableMoney")) or 0.0
-        current_year_amount = next(
-            (i.get("amount", 0.0) for i in yearlist if i.get("year") == str(datetime.now().year)),
-            0.0,
+        current_year_item = next(
+            (i for i in yearlist if i.get("year") == str(datetime.now().year)),
+            None,
         )
+        current_year_amount = current_year_item.get("amount", 0.0) if current_year_item else 0.0
+        # 当年累计用水量：优先取年聚合值，回退到独立传感器同口径（月用水累加）
+        current_year_usage = current_year_item.get("usage", 0.0) if current_year_item else 0.0
         avg_daily_cost = current_year_amount / 365 if current_year_amount else 0.0
         remaining_days = int(payable // avg_daily_cost) if avg_daily_cost > 0 and payable > 0 else 0
 
@@ -596,7 +612,8 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
             "daily_raw": raw_daily,
             "two_day_smooth": self._two_day_smooth,
             # 阶梯水价由集成直接提供，卡片 YAML 不必再写 tier1_max / tier1_price
-            "计费标准": build_billing_standard(datetime.now().year),
+            # 传入当年累计用水量，让卡片阶梯指示器按年累计定位（而非回退到 daylist 的近 30 天）
+            "计费标准": build_billing_standard(datetime.now().year, current_year_usage),
             "tier_config": {
                 "tier1_max": WATER_TIER1_MAX,
                 "tier1_price": WATER_TIER1_PRICE,
