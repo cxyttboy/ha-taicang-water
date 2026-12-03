@@ -104,24 +104,26 @@ SENSOR_TYPES = {
     "can_pay": {"name": "是否可缴费", "unit": None, "icon": "mdi:check-circle-outline", "device_class": None, "state_class": None},
 
     # --- 阶梯水价（固定值，直接可见；同样的数据也写入 aux_info 的「计费标准」属性）---
-    "tier1_max": {
-        "name": "一档上限", "unit": "t", "icon": "mdi:numeric-1-circle-outline",
-        "device_class": None, "state_class": None,
-    },
+    # 顺序按“价格、上限”成对排列，便于在设备页连续查看：
+    # 一阶梯价格 / 一阶梯上限 / 二阶梯价格 / 二阶梯上限 / 三阶梯价格
     "tier1_price": {
-        "name": "一档水价", "unit": "元/t", "icon": "mdi:currency-cny",
+        "name": "一阶梯价格", "unit": "元/t", "icon": "mdi:currency-cny",
         "device_class": None, "state_class": None,
     },
-    "tier2_max": {
-        "name": "二档上限", "unit": "t", "icon": "mdi:numeric-2-circle-outline",
+    "tier1_max": {
+        "name": "一阶梯上限", "unit": "t", "icon": "mdi:numeric-1-circle-outline",
         "device_class": None, "state_class": None,
     },
     "tier2_price": {
-        "name": "二档水价", "unit": "元/t", "icon": "mdi:currency-cny",
+        "name": "二阶梯价格", "unit": "元/t", "icon": "mdi:currency-cny",
+        "device_class": None, "state_class": None,
+    },
+    "tier2_max": {
+        "name": "二阶梯上限", "unit": "t", "icon": "mdi:numeric-2-circle-outline",
         "device_class": None, "state_class": None,
     },
     "tier3_price": {
-        "name": "三档水价", "unit": "元/t", "icon": "mdi:currency-cny",
+        "name": "三阶梯价格", "unit": "元/t", "icon": "mdi:currency-cny",
         "device_class": None, "state_class": None,
     },
     "billing_cycle": {
