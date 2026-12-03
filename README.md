@@ -83,7 +83,7 @@ multiclass:
 | 卡片字段 | 水务数据来源 |
 |---|---|
 | `dayEleNum` / `dayNPq` | 日用水 `yssl`（已按隔日上传摊平） |
-| `dayEleCost` | 日用水 × 当月单价（`chargeAmt`/`water`）估算 |
+| `dayEleCost` | 日用水 × 一档水价 2.91 元/吨估算（垃圾费只在双月账单中计，不摊到日费用） |
 | `monthEleNum` / `monthNPq` | 月度用水量 `water` |
 | `monthEleCost` | 月度水费 `chargeAmt` |
 | `yearEleNum` / `yearEleCost` | 按月聚合 |
@@ -188,6 +188,7 @@ body: requestJsonStr={"data":"<AES密文>","key":"<RSA加密的密钥>"}
 
 ## 版本
 
+- 1.2.5：`aux_info` 的 state 改为应付/欠费金额（水费不预交），daylist 输出最近 30 天降序并按 2.91 元/吨计日费用，补 `剩余天数` 属性，重排传感器顺序。
 - 1.2.4：新增独立阶梯价实体（一档/二档上限、三档价格、计费周期），在集成设备页直接可见；阶梯数据仍同步写入 `aux_info` 的 `计费标准` 属性供卡片读取。
 - 1.2.3：内置阶梯水价（216/300 吨，2.91/3.71/6.11 元/吨）并通过 `计费标准` 属性输出；最近两日用水量按实际日期动态命名；补回 timestamp 时区修复。
 - 1.2.2：兼容 `electricity-info-card` v4 的 `usage` / `amount` / `day` 标准字段。
