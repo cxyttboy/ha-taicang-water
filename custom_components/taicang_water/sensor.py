@@ -474,7 +474,7 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         daylist = []
         raw_daily = []
         today = date.today()
-        for offset in range(29, -1, -1):
+        for offset in range(0, 30):
             day = (today - timedelta(days=offset)).isoformat()
             num = day_by_date.get(day, 0.0)
             # 日用水接口不带金额，按一档水价 2.91 元/吨估算；垃圾费只在账单中计，不摊到日费用
