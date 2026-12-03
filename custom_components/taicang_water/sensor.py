@@ -19,9 +19,23 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from . import TaicangWaterCoordinator
-from .const import CONF_TWO_DAY_SMOOTH, CONF_USER_NO, DOMAIN, SENSOR_TYPES
+from .const import (
+    CONF_TWO_DAY_SMOOTH,
+    CONF_USER_NO,
+    DOMAIN,
+    SENSOR_TYPES,
+    WATER_BILLING_CYCLE,
+    WATER_PRICE_UNIT,
+    WATER_TIER1_MAX,
+    WATER_TIER1_PRICE,
+    WATER_TIER2_MAX,
+    WATER_TIER2_PRICE,
+    WATER_TIER3_PRICE,
+    WATER_USAGE_UNIT,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,15 +64,25 @@ def _to_float(value: Any) -> Optional[float]:
 
 
 def _parse_datetime(value: Any) -> Optional[datetime]:
-    """解析 'YYYY-MM-DD HH:MM:SS' -> datetime"""
+    """解析日期时间字符串 -> 带时区的 datetime（HA timestamp sensor 要求 aware）"""
     if not value:
         return None
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y/%m/%d"):
-        try:
-            return datetime.strptime(str(value), fmt)
-        except ValueError:
-            continue
-    return None
+    s = str(value).strip()
+    dt = dt_util.parse_datetime(s)
+    if dt is None:
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y/%m/%d"):
+            try:
+                dt = datetime.strptime(s, fmt)
+                break
+            except ValueError:
+                continue
+    if dt is None:
+        return None
+    # naive -> 按 HA 配置的本地时区补上时区信息（兼容 zoneinfo / pytz）
+    if dt.tzinfo is None:
+        tz = dt_util.DEFAULT_TIME_ZONE
+        dt = dt.replace(tzinfo=tz) if hasattr(tz, "key") else tz.localize(dt)
+    return dt
 
 
 # ---- 辅助信息（electricity-info-card）字段归一化 ----
@@ -162,6 +186,29 @@ def _smooth_two_day(values: list[float]) -> list[float]:
     return out
 
 
+def build_billing_standard(year: Optional[int] = None) -> dict:
+    """生成 electricity-info-card 可识别的「计费标准」对象。
+
+    卡片 v4 对 water/gas 类型，若 YAML 未手动写 tier1_max/tier1_price 等，
+    会从实体属性的 `计费标准` 节点自动读取阶梯额度与单价。
+    字段名按卡片源码（renderPriceBlock / updateTierDisplay）约定生成。
+    """
+    y = year or datetime.now().year
+    return {
+        "计费标准": "年阶梯",
+        "年阶梯第2档起始用水量": WATER_TIER1_MAX,
+        "年阶梯第3档起始用水量": WATER_TIER2_MAX,
+        "年阶梯第1档水价": WATER_TIER1_PRICE,
+        "年阶梯第2档水价": WATER_TIER2_PRICE,
+        "年阶梯第3档水价": WATER_TIER3_PRICE,
+        "当前年阶梯起始日期": f"{y}.01.01",
+        "当前年阶梯结束日期": f"{y}.12.31",
+        "计费周期": WATER_BILLING_CYCLE,
+        "用量单位": WATER_USAGE_UNIT,
+        "单价单位": WATER_PRICE_UNIT,
+    }
+
+
 class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
     """太仓水务数据传感器"""
 
@@ -214,6 +261,21 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
     @property
     def available(self) -> bool:
         return super().available and self.coordinator.last_update_success
+
+    @property
+    def name(self) -> Optional[str]:
+        """最近两日日用水量按接口实际日期命名，避免「昨日/前日」产生歧义。
+
+        entity_id 保持不变，只覆盖显示名；数据刷新时随状态一起更新。
+        """
+        if self._key in ("today_usage", "yesterday_usage"):
+            series = self._daily_series()
+            idx = -1 if self._key == "today_usage" else -2
+            if len(series) >= abs(idx):
+                day = series[idx].get("day")
+                if day:
+                    return f"{day} 用水量"
+        return self._attr_name
 
     def _account(self) -> dict:
         return (self.coordinator.data or {}).get("account", {}).get("userInfo", {}) or {}
@@ -499,6 +561,20 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
             "paylist": paylist,
             "daily_raw": raw_daily,
             "two_day_smooth": self._two_day_smooth,
+            # 阶梯水价由集成直接提供，卡片 YAML 不必再写 tier1_max / tier1_price
+            "计费标准": build_billing_standard(datetime.now().year),
+            "tier_config": {
+                "tier1_max": WATER_TIER1_MAX,
+                "tier1_price": WATER_TIER1_PRICE,
+                "tier2_max": WATER_TIER2_MAX,
+                "tier2_price": WATER_TIER2_PRICE,
+                "tier3_price": WATER_TIER3_PRICE,
+                "billing_cycle": WATER_BILLING_CYCLE,
+                "usage_unit": WATER_USAGE_UNIT,
+                "price_unit": WATER_PRICE_UNIT,
+            },
+            "usage_unit": WATER_USAGE_UNIT,
+            "price_unit": WATER_PRICE_UNIT,
             "raw_keys": {
                 "daily": sorted({k for d in daily for k in d.keys()}),
                 "monthly": sorted({k for m in monthly for k in m.keys()}),
