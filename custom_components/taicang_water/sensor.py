@@ -484,6 +484,12 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
                 # v4 卡片对非电类型走“标准数组”检测，要求 usage/amount/day 字段
                 "usage": round(num, 2),
                 "amount": cost,
+                # 卡片 water/gas 默认字段映射旧字段名（usge/money、f_gas/e_gas），
+                # 输出同值别名以确保日期行能追加显示用量与费用
+                "usge": round(num, 2),
+                "money": cost,
+                "f_gas": round(num, 2),
+                "e_gas": cost,
                 "dayEleNum": round(num, 2),
                 "dayEleCost": cost,
                 "dayTPq": 0,
