@@ -232,11 +232,11 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         self._key = key
         self._cfg = cfg
         self._user_no = entry.data[CONF_USER_NO]
-        # 隔日上传摊平：options 优先，默认开启
+        # 隔日上传摊平：options 优先，默认关闭（水务接口已逐日上传）
         self._two_day_smooth = bool(
             entry.options.get(
                 CONF_TWO_DAY_SMOOTH,
-                entry.data.get(CONF_TWO_DAY_SMOOTH, True),
+                entry.data.get(CONF_TWO_DAY_SMOOTH, False),
             )
         )
 
