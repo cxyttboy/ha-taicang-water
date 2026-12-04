@@ -63,7 +63,7 @@
       "water_energy_dashboard": { "name": "Energy Dashboard Water" },
       "last_update": { "name": "Last Update" },
       "data_source": { "name": "Data Status" },
-      "aux_info": { "name": "Aux Info (Electricity Card)" }
+      "aux_info": { "name": "Aux Info" }
     }
   }
 }
