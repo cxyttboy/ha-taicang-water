@@ -1,0 +1,3 @@
+configuration:
+  ports:
+    "8787/tcp": "Relay port (container 8787 fixed; map a host port, e.g. 8788)"
