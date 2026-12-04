@@ -74,7 +74,7 @@ SENSOR_TYPES = {
     # --- 供 electricity-info-card 使用的聚合辅助实体（卡片首选）---
     # state = 应付/欠费金额；attributes 输出 date/daylist/monthlist/yearlist。
     "aux_info": {
-        "name": "辅助信息（用电卡片）", "unit": "CNY", "icon": "mdi:chart-line",
+        "name": "辅助信息", "unit": "CNY", "icon": "mdi:chart-line",
         "device_class": "monetary", "state_class": None,
     },
 
