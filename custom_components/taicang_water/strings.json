@@ -63,7 +63,7 @@
       "water_energy_dashboard": { "name": "能源面板用水量" },
       "last_update": { "name": "数据更新时间" },
       "data_source": { "name": "数据状态" },
-      "aux_info": { "name": "辅助信息（用电卡片）" }
+      "aux_info": { "name": "辅助信息" }
     }
   }
 }
