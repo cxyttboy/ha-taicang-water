@@ -1,0 +1,23 @@
+name: "太仓水务中继"
+version: "1.0.0"
+slug: "taicang_water_relay"
+description: "太仓水务集成的 Node.js 中继代理，绕过水务接口 WAF 403 拦截"
+url: "https://github.com/cxyttboy/ha-taicang-water/tree/main/taicang_water_relay"
+
+arch:
+  - aarch64
+  - amd64
+  - armv7
+
+# 不写 image 字段：Supervisor 会在 HA 本机用本目录的 Dockerfile 构建，
+# 这样中继直接运行在 Home Assistant 上；也可以继续用 relay/ 下的 docker-compose 部署在 NAS。
+startup: services
+boot: auto
+
+# 容器端口 8787；宿主机端口留空（null），由用户在加载项「配置」页自行映射，
+# 例如映射为 8788 后，集成的「网关地址」填 http://<HA主机IP>:8788
+ports:
+  8787/tcp: null
+
+ports_description:
+  8787/tcp: "太仓水务中继 HTTP 端口（容器固定 8787，宿主机端口请在配置页设置）"
