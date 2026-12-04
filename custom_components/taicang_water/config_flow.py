@@ -47,7 +47,7 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
             ): str,
             vol.Optional(
                 CONF_TWO_DAY_SMOOTH,
-                default=user_input.get(CONF_TWO_DAY_SMOOTH, True),
+                default=user_input.get(CONF_TWO_DAY_SMOOTH, False),
             ): bool,
         }
         if show_skip:
@@ -104,7 +104,7 @@ class TaicangWaterConfigFlow(ConfigFlow, domain=DOMAIN):
                                 CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_HOURS
                             ),
                             CONF_GATEWAY_URL: gateway_url,
-                            CONF_TWO_DAY_SMOOTH: user_input.get(CONF_TWO_DAY_SMOOTH, True),
+                            CONF_TWO_DAY_SMOOTH: user_input.get(CONF_TWO_DAY_SMOOTH, False),
                         },
                     )
 
@@ -157,7 +157,7 @@ class TaicangWaterOptionsFlow(OptionsFlow):
                     CONF_TWO_DAY_SMOOTH,
                     default=entry.options.get(
                         CONF_TWO_DAY_SMOOTH,
-                        entry.data.get(CONF_TWO_DAY_SMOOTH, True),
+                        entry.data.get(CONF_TWO_DAY_SMOOTH, False),
                     ),
                 ): bool,
             }
