@@ -21,31 +21,51 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# 网关断线 / 上游临时故障时，用短周期快速重试；成功后自动恢复配置的正常间隔。
+RETRY_INTERVAL = timedelta(minutes=2)
+
 
 class TaicangWaterCoordinator(DataUpdateCoordinator[dict]):
-    """统一定时拉取太仓水务数据"""
+    """统一定时拉取太仓水务数据；失败后自动快速重连"""
 
     def __init__(self, hass: HomeAssistant, api: TaicangWaterApi, interval_hours: int, user_no: str):
+        self._normal_interval = timedelta(hours=interval_hours)
         super().__init__(
             hass,
             _LOGGER,
             name=f"太仓水务 {user_no[-4:]}",
-            update_interval=timedelta(hours=interval_hours),
+            update_interval=self._normal_interval,
         )
         self.api = api
         self.user_no = user_no
         # DataUpdateCoordinator 没有内置时间戳属性，这里自己维护，供传感器使用
         self.last_update_success_time: datetime | None = None
+        self._retry_mode = False
+
+    def _set_retry_mode(self, enabled: bool) -> None:
+        """失败时切到 2 分钟快速重试，成功后回到用户配置的刷新间隔。"""
+        if enabled == self._retry_mode:
+            return
+        self._retry_mode = enabled
+        self.update_interval = RETRY_INTERVAL if enabled else self._normal_interval
+        _LOGGER.info(
+            "太仓水务刷新周期切换为 %s（网关%s）",
+            "2 分钟快速重试" if enabled else f"{self._normal_interval}",
+            "异常" if enabled else "已恢复",
+        )
 
     async def _async_update_data(self) -> dict:
         try:
             data = await self.api.async_get_all_data()
         except Exception as exc:
+            self._set_retry_mode(True)
             raise UpdateFailed(f"拉取太仓水务数据失败: {exc}") from exc
-        self.last_update_success_time = datetime.now(timezone.utc)
         # 全部子请求都失败才判定为整体失败；部分失败仍产出可用数据
         if len(data) <= 1 and data.get("_errors"):
+            self._set_retry_mode(True)
             raise UpdateFailed("; ".join(data["_errors"]))
+        self._set_retry_mode(False)
+        self.last_update_success_time = datetime.now(timezone.utc)
         return data
 
 
