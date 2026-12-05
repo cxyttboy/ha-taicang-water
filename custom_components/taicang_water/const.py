@@ -30,7 +30,6 @@ RSA_PRIVATE_KEY_B64 = (
 CONF_USER_NO = "user_no"          # 水费户号
 CONF_SCAN_INTERVAL = "scan_interval"  # 刷新间隔（小时）
 CONF_NAME = "name"
-CONF_TWO_DAY_SMOOTH = "two_day_smooth"  # 两天一上传的用水量摊平开关
 
 DEFAULT_NAME = "太仓水务"
 DEFAULT_SCAN_INTERVAL_HOURS = 24  # 日用水数据两天更新一次，24h 刷新足够
