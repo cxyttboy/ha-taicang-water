@@ -23,7 +23,6 @@ from homeassistant.util import dt as dt_util
 
 from . import TaicangWaterCoordinator
 from .const import (
-    CONF_TWO_DAY_SMOOTH,
     CONF_USER_NO,
     DOMAIN,
     SENSOR_TYPES,
@@ -150,42 +149,6 @@ def _pick_month(obj: dict) -> Optional[str]:
     return _pick_field(obj, _MONTH_KEYS, _norm_month)
 
 
-def _smooth_two_day(values: list[float]) -> list[float]:
-    """把「两天一上传」的用量还原到每一天。
-
-    水务远传表每两天上报一次：上传日写入**前一日 + 当日**的合计，
-    非上传日为 0。真实每天 1 吨时接口返回 2,0,2,0,...。
-
-    处理规则（按日期升序）：
-    - 非零日与它**前面**紧邻的零值日配对，合计量均摊到这两天；
-      这样即使窗口最后一天刚好是上传日（2,0,2），今天也能还原成 1。
-    - 序列首日没有前一日可配对：其合计有一天落在窗口之外，折半保留。
-    - 前一日也是非零（逐日上传）时不拆分，保持真实值。
-    - 已被配对过的零值日不重复使用。
-    """
-    # 没有零值日说明是逐日上传，不存在隔日合计，直接返回
-    if not any(v is not None and v == 0 for v in values):
-        return list(values)
-
-    n = len(values)
-    out = list(values)
-    paired: set[int] = set()
-    for i in range(n):
-        v = values[i]
-        if v is None or v <= 0:
-            continue
-        if i > 0 and (i - 1) not in paired and (values[i - 1] or 0) == 0:
-            half = round(v / 2, 2)
-            out[i] = half
-            out[i - 1] = half
-            paired.add(i)
-            paired.add(i - 1)
-        elif i == 0:
-            # 窗口外还有一天被这次上传覆盖，只保留属于首日的那一半
-            out[0] = round(v / 2, 2)
-    return out
-
-
 def build_billing_standard(year: Optional[int] = None, year_usage: float = 0.0) -> dict:
     """生成 electricity-info-card 可识别的「计费标准」对象。
 
@@ -232,13 +195,6 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         self._key = key
         self._cfg = cfg
         self._user_no = entry.data[CONF_USER_NO]
-        # 隔日上传摊平：options 优先，默认关闭（水务接口已逐日上传）
-        self._two_day_smooth = bool(
-            entry.options.get(
-                CONF_TWO_DAY_SMOOTH,
-                entry.data.get(CONF_TWO_DAY_SMOOTH, False),
-            )
-        )
 
         self._attr_unique_id = f"taicang_water_{self._user_no}_{key}"
         self._attr_name = cfg["name"]
@@ -308,10 +264,10 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         return (self.coordinator.data or {}).get("daily", {}).get("list", []) or []
 
     def _daily_series(self) -> list[dict]:
-        """按日期升序返回日用水序列，并按配置摊平隔日上传的合计值。
+        """按日期升序返回日用水接口原值。
 
-        每一项含 day / num（摊平后）/ raw_num（接口原值）。
-        日期无法识别的条目保留在序列末尾，不参与日期排序键。
+        每一项含 day / num / raw_num（两者均为接口原值，保留 raw_num 仅为
+        兼容旧版辅助信息属性）。日期无法识别的条目保留在序列末尾。
         """
         rows: list[dict] = []
         for d in self._daily():
@@ -324,11 +280,6 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
                 "raw_num": num,
             })
         rows.sort(key=lambda r: r["day"] or "9999-99-99")
-
-        if self._two_day_smooth:
-            smoothed = _smooth_two_day([r["num"] for r in rows])
-            for row, value in zip(rows, smoothed):
-                row["num"] = value
         return rows
 
     @property
@@ -473,7 +424,7 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
         payments = self._payments()
 
         # ---- daylist：最近 30 天、降序（v4 卡片取第一条有效数据作为“数据日期”）----
-        # 接口只返回 7 天，缺失日期补 0，日历才能完整显示 30 天；已摊平隔日上传值。
+        # 接口只返回 30 天，缺失日期补 0，日历才能完整显示 30 天；数值保持接口原值。
         day_by_date = {
             row["day"]: row["num"]
             for row in self._daily_series()
@@ -610,7 +561,6 @@ class TaicangWaterSensor(CoordinatorEntity, SensorEntity):
             "jiaofei": jiaofei,
             "paylist": paylist,
             "daily_raw": raw_daily,
-            "two_day_smooth": self._two_day_smooth,
             # 阶梯水价由集成直接提供，卡片 YAML 不必再写 tier1_max / tier1_price
             # 传入当年累计用水量，让卡片阶梯指示器按年累计定位（而非回退到 daylist 的近 30 天）
             "计费标准": build_billing_standard(datetime.now().year, current_year_usage),
