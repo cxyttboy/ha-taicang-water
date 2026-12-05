@@ -8,9 +8,8 @@
           "user_no": "Account number (digits only)",
           "name": "Name",
           "scan_interval": "Scan interval (hours, 1-168)",
-          "gateway_url": "Gateway URL (default: official direct; if HA is blocked by WAF, use a relay proxy such as http://192.168.1.10:8788)",
-          "skip_validation": "Skip connection validation (use if network restricted; sensors will retry)",
-          "two_day_smooth": "Smooth two-day uploads (default off; enable only if the meter reports every two days)"
+          "gateway_url": "Gateway URL (default: official direct; if HA is blocked by WAF, use a relay proxy such as http://192.168.31.170:8788)",
+          "skip_validation": "Skip connection validation (use if network restricted; retries every 2 minutes once the gateway is back)"
         }
       }
     },
@@ -18,11 +17,10 @@
       "step": {
         "init": {
           "title": "Taicang Water Settings",
-          "description": "Change scan interval or gateway URL. If HA cannot reach the utility API (403), enter a relay proxy URL here.",
+          "description": "Change scan interval or gateway URL. If HA cannot reach the utility API (403), enter a relay proxy URL here. When the gateway is down, retries run every 2 minutes and return to the normal interval after recovery.",
           "data": {
             "scan_interval": "Scan interval (hours, 1-168)",
-            "gateway_url": "Gateway URL (default: official direct; relay proxy such as http://192.168.1.10:8788)",
-            "two_day_smooth": "Smooth two-day uploads (default off; not needed for daily-reporting meters)"
+            "gateway_url": "Gateway URL (default: official direct; relay proxy such as http://192.168.31.170:8788)"
           }
         }
       }
